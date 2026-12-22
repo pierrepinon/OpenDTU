@@ -121,6 +121,11 @@ void NetworkSettingsClass::NetworkEvent(const WiFiEvent_t event, WiFiEventInfo_t
             raiseEvent(network_event::NETWORK_GOT_IP);
         }
         break;
+    case ARDUINO_EVENT_WIFI_STA_GOT_IP6: {
+        const IPv6Address address(info.got_ip6.ip6_info.ip.addr);
+        ESP_LOGI(TAG, "WiFi got IPv6: %s", address.toString().c_str());
+        break;
+    }
     default:
         break;
     }
@@ -319,6 +324,11 @@ void NetworkSettingsClass::loop()
 void NetworkSettingsClass::applyConfig()
 {
     setHostname();
+
+    // Core 2.x needs STA mode before IPv6 link-local creation; lwIP then does SLAAC.
+    if (_networkMode == network_mode::WiFi && WiFi.localIPv6() == IPv6Address() && !WiFi.enableIpV6()) {
+        ESP_LOGW(TAG, "Failed to enable IPv6");
+    }
 
     const auto& config = Configuration.get().WiFi;
 
