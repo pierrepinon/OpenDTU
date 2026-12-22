@@ -67,6 +67,7 @@ private:
     void NetworkEvent(const WiFiEvent_t event, WiFiEventInfo_t info);
     void disableAdminMode();
     bool wifiConfigured() const;
+    bool connectWithRoaming(const char* ssid, const char* password, bool useExistingConfig);
 
     static String buildHostname(const String& hostTemplate);
 

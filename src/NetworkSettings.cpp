@@ -11,6 +11,7 @@
 #include "defaults.h"
 #include <ESPmDNS.h>
 #include <ETH.h>
+#include <esp_wifi.h>
 
 #undef TAG
 static const char* TAG = "network";
@@ -321,6 +322,58 @@ void NetworkSettingsClass::loop()
     handleMDNS();
 }
 
+bool NetworkSettingsClass::connectWithRoaming(const char* ssid, const char* password, const bool useExistingConfig)
+{
+    if (useExistingConfig) {
+        wifi_config_t currentConfig;
+        if (esp_wifi_get_config(WIFI_IF_STA, &currentConfig) == ESP_OK
+            && currentConfig.sta.rm_enabled && currentConfig.sta.btm_enabled) {
+            return WiFi.begin() != WL_CONNECT_FAILED;
+        }
+    }
+
+    // WiFi.begin() rebuilds the STA config; set k/v afterwards, before connecting.
+    if (WiFi.begin(ssid, password, 0, nullptr, false) == WL_CONNECT_FAILED) {
+        return false;
+    }
+
+    wifi_config_t staConfig;
+    esp_err_t error = esp_wifi_get_config(WIFI_IF_STA, &staConfig);
+    if (error != ESP_OK) {
+        ESP_LOGW(TAG, "Failed to read WiFi STA config: %d", error);
+        return false;
+    }
+
+    const bool roamingEnabled = staConfig.sta.rm_enabled && staConfig.sta.btm_enabled;
+    if (roamingEnabled && WiFi.isConnected()) {
+        return true;
+    }
+
+    // Changing these flags requires a disconnected STA.
+    if (WiFi.isConnected()) {
+        error = esp_wifi_disconnect();
+        if (error != ESP_OK) {
+            ESP_LOGW(TAG, "Failed to disconnect WiFi STA: %d", error);
+            return false;
+        }
+    }
+
+    staConfig.sta.rm_enabled = 1;
+    staConfig.sta.btm_enabled = 1;
+    error = esp_wifi_set_config(WIFI_IF_STA, &staConfig);
+    if (error != ESP_OK) {
+        ESP_LOGW(TAG, "Failed to enable 802.11k/v: %d", error);
+        return false;
+    }
+
+    error = esp_wifi_connect();
+    if (error != ESP_OK) {
+        ESP_LOGW(TAG, "Failed to connect WiFi STA: %d", error);
+        return false;
+    }
+    return true;
+}
+
 void NetworkSettingsClass::applyConfig()
 {
     setHostname();
@@ -343,11 +396,11 @@ void NetworkSettingsClass::applyConfig()
 
     bool success = false;
     if (newCredentials) {
-        success = WiFi.begin(
-            config.Ssid,
-            config.Password) != WL_CONNECT_FAILED;
+        success = connectWithRoaming(config.Ssid, config.Password, false);
     } else {
-        success = WiFi.begin() != WL_CONNECT_FAILED;
+        const String ssid = WiFi.SSID();
+        const String password = WiFi.psk();
+        success = connectWithRoaming(ssid.c_str(), password.c_str(), true);
     }
 
     ESP_LOG_LEVEL_LOCAL((success ? ESP_LOG_INFO : ESP_LOG_ERROR), TAG, "Configuring WiFi %s", success ? "done" : "failed");
