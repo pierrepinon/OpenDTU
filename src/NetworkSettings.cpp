@@ -63,6 +63,22 @@ void NetworkSettingsClass::init(Scheduler& scheduler)
     Syslog.init(scheduler);
 }
 
+void NetworkSettingsClass::tryEnableIpv6()
+{
+    if (_networkMode == network_mode::Ethernet
+        || WiFi.getMode() == WIFI_MODE_NULL
+        || !(WiFi.localIPv6() == IPv6Address())) {
+        return;
+    }
+
+    // esp_netif_create_ip6_linklocal() requires an up netif, provided by STA_CONNECTED.
+    const bool enabled = WiFi.enableIpV6();
+    setIpv6EnableResult(enabled);
+    if (!enabled) {
+        ESP_LOGW(TAG, "Failed to enable IPv6");
+    }
+}
+
 void NetworkSettingsClass::NetworkEvent(const WiFiEvent_t event, WiFiEventInfo_t info)
 {
     switch (event) {
@@ -98,6 +114,7 @@ void NetworkSettingsClass::NetworkEvent(const WiFiEvent_t event, WiFiEventInfo_t
         break;
     case ARDUINO_EVENT_WIFI_STA_CONNECTED:
         ESP_LOGI(TAG, "WiFi connected");
+        tryEnableIpv6();
         if (_networkMode == network_mode::WiFi) {
             raiseEvent(network_event::NETWORK_CONNECTED);
         }
@@ -119,6 +136,7 @@ void NetworkSettingsClass::NetworkEvent(const WiFiEvent_t event, WiFiEventInfo_t
         break;
     case ARDUINO_EVENT_WIFI_STA_GOT_IP:
         ESP_LOGI(TAG, "WiFi got ip: %s", WiFi.localIP().toString().c_str());
+        tryEnableIpv6();
         if (_networkMode == network_mode::WiFi) {
             raiseEvent(network_event::NETWORK_GOT_IP);
         }
@@ -385,18 +403,6 @@ bool NetworkSettingsClass::connectWithRoaming(const char* ssid, const char* pass
 void NetworkSettingsClass::applyConfig()
 {
     setHostname();
-
-    // init() has started STA even when the first applyConfig() sees Undefined mode.
-    // Create link-local before the first connection so lwIP can perform SLAAC.
-    if (_networkMode != network_mode::Ethernet
-        && WiFi.getMode() != WIFI_MODE_NULL
-        && WiFi.localIPv6() == IPv6Address()) {
-        const bool enabled = WiFi.enableIpV6();
-        setIpv6EnableResult(enabled);
-        if (!enabled) {
-            ESP_LOGW(TAG, "Failed to enable IPv6");
-        }
-    }
 
     const auto& config = Configuration.get().WiFi;
 

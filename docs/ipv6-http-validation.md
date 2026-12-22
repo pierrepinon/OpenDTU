@@ -19,6 +19,8 @@ The cumulative firmware also stores global and unique-local addresses received i
 - `network_ipv6`: the latest global or unique-local address received through `GOT_IP6`, or an empty string when unavailable.
 - `last_got_ip6_ms`: the `millis()` timestamp of the latest `GOT_IP6` event of any address type, or `0` when no event has occurred since boot.
 
+IPv6 activation is event-driven: `tryEnableIpv6()` runs on `STA_CONNECTED` and retries on `GOT_IP`, because `esp_netif_create_ip6_linklocal()` requires `netif_is_up()`. `applyConfig()` no longer attempts activation while the netif is down.
+
 | Observed state | Interpretation |
 | --- | --- |
 | `ipv6_enable_result = 0` | IPv6 activation failed |

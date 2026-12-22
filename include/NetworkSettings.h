@@ -76,6 +76,7 @@ private:
     void setSlaacAddress(const String& address);
     void setIpv6EnableResult(bool success);
     void setLastGotIp6(uint32_t timestamp);
+    void tryEnableIpv6();
 
     static String buildHostname(const String& hostTemplate);
 
