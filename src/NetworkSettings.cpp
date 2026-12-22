@@ -144,7 +144,7 @@ void NetworkSettingsClass::NetworkEvent(const WiFiEvent_t event, WiFiEventInfo_t
     case ARDUINO_EVENT_WIFI_STA_GOT_IP6: {
         setLastGotIp6(millis());
         const IPv6Address address(info.got_ip6.ip6_info.ip.addr);
-        const String addressString = address.toString();
+        const String addressString = Utils::formatIPv6Address(address);
         ESP_LOGI(TAG, "WiFi got IPv6: %s", addressString.c_str());
         const auto addressType = esp_netif_ip6_get_addr_type(&info.got_ip6.ip6_info.ip);
         if (addressType == ESP_IP6_ADDR_IS_GLOBAL || addressType == ESP_IP6_ADDR_IS_UNIQUE_LOCAL) {
@@ -534,7 +534,7 @@ String NetworkSettingsClass::ipv6LinkLocal() const
     if (address == IPv6Address()) {
         return "";
     }
-    return address.toString();
+    return Utils::formatIPv6Address(address);
 }
 
 uint32_t NetworkSettingsClass::lastGotIp6Ms() const

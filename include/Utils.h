@@ -3,12 +3,14 @@
 
 #include <ArduinoJson.h>
 #include <LittleFS.h>
+#include <IPv6Address.h>
 #include <cstdint>
 
 class Utils {
 public:
     static uint32_t getChipId();
     static uint64_t generateDtuSerial();
+    static String formatIPv6Address(const IPv6Address& address);
     static int getTimezoneOffset();
     static bool checkJsonAlloc(const JsonDocument& doc, const char* function, const uint16_t line);
     static void removeAllFiles();

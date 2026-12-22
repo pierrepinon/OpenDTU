@@ -21,6 +21,8 @@ The cumulative firmware also stores global and unique-local addresses received i
 
 IPv6 activation is event-driven: `tryEnableIpv6()` runs on `STA_CONNECTED` and retries on `GOT_IP`, because `esp_netif_create_ip6_linklocal()` requires `netif_is_up()`. `applyConfig()` no longer attempts activation while the netif is down.
 
+IPv6 text is formatted according to RFC 5952: leading zeros in each group are removed, and the first longest run of at least two zero groups is replaced by `::`. For example, `fd7a:0001:0001:0003:2a05:a5ff:fee1:d0a8` is displayed as `fd7a:1:1:3:2a05:a5ff:fee1:d0a8`, and `fe80:0000:0000:0000:2a05:a5ff:fee1:d0a8` as `fe80::2a05:a5ff:fee1:d0a8`.
+
 | Observed state | Interpretation |
 | --- | --- |
 | `ipv6_enable_result = 0` | IPv6 activation failed |
