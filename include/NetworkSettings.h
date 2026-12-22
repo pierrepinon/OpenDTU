@@ -6,6 +6,7 @@
 #include <TaskSchedulerDeclarations.h>
 #include <WiFi.h>
 #include <atomic>
+#include <mutex>
 #include <vector>
 
 enum class network_mode {
@@ -40,6 +41,12 @@ typedef struct DtuNetworkEventCbList {
 
 class NetworkSettingsClass {
 public:
+    struct Ipv6Diagnostics {
+        String slaacAddress;
+        int8_t enableResult;
+        uint32_t lastGotIp6Ms;
+    };
+
     NetworkSettingsClass();
     void init(Scheduler& scheduler);
     void applyConfig();
@@ -47,6 +54,8 @@ public:
     String getApName() const;
 
     IPAddress localIP() const;
+    Ipv6Diagnostics ipv6Diagnostics() const;
+    String ipv6LinkLocal() const;
     IPAddress subnetMask() const;
     IPAddress gatewayIP() const;
     IPAddress dnsIP(const uint8_t dns_no = 0) const;
@@ -67,6 +76,11 @@ private:
     void NetworkEvent(const WiFiEvent_t event, WiFiEventInfo_t info);
     void disableAdminMode();
     bool wifiConfigured() const;
+    void setSlaacAddress(const String& address);
+    void setIpv6EnableResult(bool success);
+    void setLastGotIp6(uint32_t timestamp);
+    void tryEnableIpv6();
+    bool ipv6Unavailable() const;
 
     static String buildHostname(const String& hostTemplate);
 
@@ -90,6 +104,10 @@ private:
     bool _ethConnected = false;
     std::vector<DtuNetworkEventCbList_t> _cbEventList;
     bool _lastMdnsEnabled = false;
+    mutable std::mutex _slaacMutex;
+    String _slaacAddress;
+    int8_t _ipv6EnableResult = -1;
+    uint32_t _lastGotIp6Ms = 0;
     std::unique_ptr<W5500> _w5500;
 };
 

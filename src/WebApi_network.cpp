@@ -41,6 +41,11 @@ void WebApiNetworkClass::onNetworkStatus(AsyncWebServerRequest* request)
     root["sta_rssi"] = WiFi.RSSI();
     root["network_hostname"] = NetworkSettings.getHostname();
     root["network_ip"] = NetworkSettings.localIP().toString();
+    const auto diagnostics = NetworkSettings.ipv6Diagnostics();
+    root["network_ipv6"] = diagnostics.slaacAddress;
+    root["ipv6_enable_result"] = diagnostics.enableResult;
+    root["ipv6_linklocal"] = NetworkSettings.ipv6LinkLocal();
+    root["last_got_ip6_ms"] = diagnostics.lastGotIp6Ms;
     root["network_netmask"] = NetworkSettings.subnetMask().toString();
     root["network_gateway"] = NetworkSettings.gatewayIP().toString();
     root["network_dns1"] = NetworkSettings.dnsIP(0).toString();

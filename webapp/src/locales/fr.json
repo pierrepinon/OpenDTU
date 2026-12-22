@@ -310,6 +310,7 @@
         "NetworkInterface": "Interface réseau ({iface})",
         "Hostname": "@:firmwareinfo.Hostname",
         "IpAddress": "Adresse IP",
+        "Ipv6Address": "Adresse IPv6 (SLAAC)",
         "Netmask": "Masque de réseau",
         "DefaultGateway": "Passerelle par défaut",
         "Dns": "DNS {num}",

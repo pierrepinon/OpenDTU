@@ -43,6 +43,52 @@ uint64_t Utils::generateDtuSerial()
     return dtuId;
 }
 
+String Utils::formatIPv6Address(const IPv6Address& address)
+{
+    const uint8_t* bytes = address;
+    uint16_t groups[8];
+    for (uint8_t i = 0; i < 8; i++) {
+        groups[i] = (static_cast<uint16_t>(bytes[2 * i]) << 8) | bytes[2 * i + 1];
+    }
+
+    int8_t bestStart = -1;
+    uint8_t bestLength = 0;
+    for (uint8_t i = 0; i < 8;) {
+        if (groups[i] != 0) {
+            i++;
+            continue;
+        }
+
+        const uint8_t start = i;
+        while (i < 8 && groups[i] == 0) {
+            i++;
+        }
+        const uint8_t length = i - start;
+        if (length >= 2 && length > bestLength) {
+            bestStart = start;
+            bestLength = length;
+        }
+    }
+
+    String result;
+    for (uint8_t i = 0; i < 8;) {
+        if (i == bestStart) {
+            result += "::";
+            i += bestLength;
+            continue;
+        }
+        if (result.length() > 0 && !result.endsWith(":")) {
+            result += ":";
+        }
+
+        char group[5];
+        snprintf(group, sizeof(group), "%x", static_cast<unsigned>(groups[i]));
+        result += group;
+        i++;
+    }
+    return result;
+}
+
 int Utils::getTimezoneOffset()
 {
     // see: https://stackoverflow.com/questions/13804095/get-the-time-zone-gmt-offset-in-c/44063597#44063597

@@ -62,6 +62,25 @@ void NetworkSettingsClass::init(Scheduler& scheduler)
     Syslog.init(scheduler);
 }
 
+bool NetworkSettingsClass::ipv6Unavailable() const
+{
+    return _networkMode == network_mode::Ethernet || WiFi.getMode() == WIFI_MODE_NULL;
+}
+
+void NetworkSettingsClass::tryEnableIpv6()
+{
+    if (ipv6Unavailable() || !(WiFi.localIPv6() == IPv6Address())) {
+        return;
+    }
+
+    // esp_netif_create_ip6_linklocal() requires an up netif, provided by STA_CONNECTED.
+    const bool enabled = WiFi.enableIpV6();
+    setIpv6EnableResult(enabled);
+    if (!enabled) {
+        ESP_LOGW(TAG, "Failed to enable IPv6");
+    }
+}
+
 void NetworkSettingsClass::NetworkEvent(const WiFiEvent_t event, WiFiEventInfo_t info)
 {
     switch (event) {
@@ -97,6 +116,7 @@ void NetworkSettingsClass::NetworkEvent(const WiFiEvent_t event, WiFiEventInfo_t
         break;
     case ARDUINO_EVENT_WIFI_STA_CONNECTED:
         ESP_LOGI(TAG, "WiFi connected");
+        tryEnableIpv6();
         if (_networkMode == network_mode::WiFi) {
             raiseEvent(network_event::NETWORK_CONNECTED);
         }
@@ -104,6 +124,7 @@ void NetworkSettingsClass::NetworkEvent(const WiFiEvent_t event, WiFiEventInfo_t
     case ARDUINO_EVENT_WIFI_STA_DISCONNECTED:
         // Reason codes can be found here: https://github.com/espressif/esp-idf/blob/5454d37d496a8c58542eb450467471404c606501/components/esp_wifi/include/esp_wifi_types_generic.h#L79-L141
         ESP_LOGW(TAG, "WiFi disconnected: %" PRIu8 "", info.wifi_sta_disconnected.reason);
+        setSlaacAddress("");
         if (_networkMode == network_mode::WiFi) {
             // AP-only recovery must not restart a paused connection.
             if (_performConnection && wifiConfigured()) {
@@ -117,10 +138,22 @@ void NetworkSettingsClass::NetworkEvent(const WiFiEvent_t event, WiFiEventInfo_t
         break;
     case ARDUINO_EVENT_WIFI_STA_GOT_IP:
         ESP_LOGI(TAG, "WiFi got ip: %s", WiFi.localIP().toString().c_str());
+        tryEnableIpv6();
         if (_networkMode == network_mode::WiFi) {
             raiseEvent(network_event::NETWORK_GOT_IP);
         }
         break;
+    case ARDUINO_EVENT_WIFI_STA_GOT_IP6: {
+        setLastGotIp6(millis());
+        const IPv6Address address(info.got_ip6.ip6_info.ip.addr);
+        const String addressString = Utils::formatIPv6Address(address);
+        ESP_LOGI(TAG, "WiFi got IPv6: %s", addressString.c_str());
+        const auto addressType = esp_netif_ip6_get_addr_type(&info.got_ip6.ip6_info.ip);
+        if (addressType == ESP_IP6_ADDR_IS_GLOBAL || addressType == ESP_IP6_ADDR_IS_UNIQUE_LOCAL) {
+            setSlaacAddress(addressString);
+        }
+        break;
+    }
     default:
         break;
     }
@@ -241,6 +274,7 @@ void NetworkSettingsClass::loop()
             // Do stuff when switching to Ethernet mode
             ESP_LOGI(TAG, "Switch to Ethernet mode");
             _networkMode = network_mode::Ethernet;
+            setSlaacAddress("");
             WiFi.mode(WIFI_MODE_NULL);
             setStaticIp();
             setHostname();
@@ -420,6 +454,43 @@ void NetworkSettingsClass::setStaticIp()
     }
 
     ESP_LOG_LEVEL_LOCAL((success ? ESP_LOG_INFO : ESP_LOG_ERROR), TAG, "Configure IP %s", success ? "done" : "failed");
+}
+
+NetworkSettingsClass::Ipv6Diagnostics NetworkSettingsClass::ipv6Diagnostics() const
+{
+    std::lock_guard<std::mutex> lock(_slaacMutex);
+    return { _slaacAddress, _ipv6EnableResult, _lastGotIp6Ms };
+}
+
+void NetworkSettingsClass::setSlaacAddress(const String& address)
+{
+    std::lock_guard<std::mutex> lock(_slaacMutex);
+    _slaacAddress = address;
+}
+
+String NetworkSettingsClass::ipv6LinkLocal() const
+{
+    if (ipv6Unavailable()) {
+        return "";
+    }
+
+    const IPv6Address address = WiFi.localIPv6();
+    if (address == IPv6Address()) {
+        return "";
+    }
+    return Utils::formatIPv6Address(address);
+}
+
+void NetworkSettingsClass::setIpv6EnableResult(const bool success)
+{
+    std::lock_guard<std::mutex> lock(_slaacMutex);
+    _ipv6EnableResult = success ? 1 : 0;
+}
+
+void NetworkSettingsClass::setLastGotIp6(const uint32_t timestamp)
+{
+    std::lock_guard<std::mutex> lock(_slaacMutex);
+    _lastGotIp6Ms = timestamp;
 }
 
 IPAddress NetworkSettingsClass::localIP() const
