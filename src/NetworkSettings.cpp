@@ -385,8 +385,12 @@ void NetworkSettingsClass::applyConfig()
 {
     setHostname();
 
-    // Core 2.x needs STA mode before IPv6 link-local creation; lwIP then does SLAAC.
-    if (_networkMode == network_mode::WiFi && WiFi.localIPv6() == IPv6Address() && !WiFi.enableIpV6()) {
+    // init() has started STA even when the first applyConfig() sees Undefined mode.
+    // Create link-local before the first connection so lwIP can perform SLAAC.
+    if (_networkMode != network_mode::Ethernet
+        && WiFi.getMode() != WIFI_MODE_NULL
+        && WiFi.localIPv6() == IPv6Address()
+        && !WiFi.enableIpV6()) {
         ESP_LOGW(TAG, "Failed to enable IPv6");
     }
 
