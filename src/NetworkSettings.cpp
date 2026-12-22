@@ -124,6 +124,7 @@ void NetworkSettingsClass::NetworkEvent(const WiFiEvent_t event, WiFiEventInfo_t
         }
         break;
     case ARDUINO_EVENT_WIFI_STA_GOT_IP6: {
+        setLastGotIp6(millis());
         const IPv6Address address(info.got_ip6.ip6_info.ip.addr);
         const String addressString = address.toString();
         ESP_LOGI(TAG, "WiFi got IPv6: %s", addressString.c_str());
@@ -389,9 +390,12 @@ void NetworkSettingsClass::applyConfig()
     // Create link-local before the first connection so lwIP can perform SLAAC.
     if (_networkMode != network_mode::Ethernet
         && WiFi.getMode() != WIFI_MODE_NULL
-        && WiFi.localIPv6() == IPv6Address()
-        && !WiFi.enableIpV6()) {
-        ESP_LOGW(TAG, "Failed to enable IPv6");
+        && WiFi.localIPv6() == IPv6Address()) {
+        const bool enabled = WiFi.enableIpV6();
+        setIpv6EnableResult(enabled);
+        if (!enabled) {
+            ESP_LOGW(TAG, "Failed to enable IPv6");
+        }
     }
 
     const auto& config = Configuration.get().WiFi;
@@ -506,6 +510,43 @@ void NetworkSettingsClass::setSlaacAddress(const String& address)
 {
     std::lock_guard<std::mutex> lock(_slaacMutex);
     _slaacAddress = address;
+}
+
+int8_t NetworkSettingsClass::ipv6EnableResult() const
+{
+    std::lock_guard<std::mutex> lock(_slaacMutex);
+    return _ipv6EnableResult;
+}
+
+String NetworkSettingsClass::ipv6LinkLocal() const
+{
+    if (_networkMode == network_mode::Ethernet || WiFi.getMode() == WIFI_MODE_NULL) {
+        return "";
+    }
+
+    const IPv6Address address = WiFi.localIPv6();
+    if (address == IPv6Address()) {
+        return "";
+    }
+    return address.toString();
+}
+
+uint32_t NetworkSettingsClass::lastGotIp6Ms() const
+{
+    std::lock_guard<std::mutex> lock(_slaacMutex);
+    return _lastGotIp6Ms;
+}
+
+void NetworkSettingsClass::setIpv6EnableResult(const bool success)
+{
+    std::lock_guard<std::mutex> lock(_slaacMutex);
+    _ipv6EnableResult = success ? 1 : 0;
+}
+
+void NetworkSettingsClass::setLastGotIp6(const uint32_t timestamp)
+{
+    std::lock_guard<std::mutex> lock(_slaacMutex);
+    _lastGotIp6Ms = timestamp;
 }
 
 IPAddress NetworkSettingsClass::localIP() const

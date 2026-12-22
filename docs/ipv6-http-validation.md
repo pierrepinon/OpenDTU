@@ -10,6 +10,25 @@ In AsyncTCP 3.5.0, the default constructor sets `IPADDR_TYPE_ANY` when lwIP has 
 
 The cumulative firmware also stores global and unique-local addresses received in `GOT_IP6` events and exposes the latest one as `network_ipv6` in `/api/network/status`. The WebUI displays it as **IPv6 Address (SLAAC)**, or `—` when no address is available. The value is cleared on Wi-Fi disconnection.
 
+### IPv6 diagnostic fields
+
+`/api/network/status` also exposes the following fields to distinguish activation failures from missing SLAAC responses:
+
+- `ipv6_enable_result`: the result of the most recent activation attempt: `-1` when activation has not been attempted, `0` when it failed, and `1` when it succeeded.
+- `ipv6_linklocal`: the current Wi-Fi STA link-local address, or an empty string when unavailable.
+- `network_ipv6`: the latest global or unique-local address received through `GOT_IP6`, or an empty string when unavailable.
+- `last_got_ip6_ms`: the `millis()` timestamp of the latest `GOT_IP6` event of any address type, or `0` when no event has occurred since boot.
+
+| Observed state | Interpretation |
+| --- | --- |
+| `ipv6_enable_result = 0` | IPv6 activation failed |
+| `last_got_ip6_ms = 0` | No `GOT_IP6` event since boot: check activation, netif state and event delivery |
+| Activation succeeded but `ipv6_linklocal` is empty (outside Ethernet / WiFi NULL mode) | Link-local/netif creation failed |
+| Link-local present but `network_ipv6` is empty (outside a disconnection) | RA reception or SLAAC is failing |
+| `network_ipv6` is present but the WebUI is empty | Storage or API presentation issue |
+
+A nonzero `last_got_ip6_ms` with only a link-local address points toward RA reception or SLAAC rather than activation. Always interpret it together with the current connection state, because `network_ipv6` is cleared on disconnection.
+
 This is evidence that the existing listener is intended to accept both address families. It is not a substitute for testing the firmware on an ESP32. Do not replace the default bind with an IPv6-only `::` bind without preserving and testing IPv4.
 
 ## Test procedure

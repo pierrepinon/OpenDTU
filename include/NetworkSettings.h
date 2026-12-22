@@ -49,6 +49,9 @@ public:
 
     IPAddress localIP() const;
     String slaacIPv6() const;
+    int8_t ipv6EnableResult() const;
+    String ipv6LinkLocal() const;
+    uint32_t lastGotIp6Ms() const;
     IPAddress subnetMask() const;
     IPAddress gatewayIP() const;
     IPAddress dnsIP(const uint8_t dns_no = 0) const;
@@ -71,6 +74,8 @@ private:
     bool wifiConfigured() const;
     bool connectWithRoaming(const char* ssid, const char* password, bool useExistingConfig);
     void setSlaacAddress(const String& address);
+    void setIpv6EnableResult(bool success);
+    void setLastGotIp6(uint32_t timestamp);
 
     static String buildHostname(const String& hostTemplate);
 
@@ -96,6 +101,8 @@ private:
     bool _lastMdnsEnabled = false;
     mutable std::mutex _slaacMutex;
     String _slaacAddress;
+    int8_t _ipv6EnableResult = -1;
+    uint32_t _lastGotIp6Ms = 0;
     std::unique_ptr<W5500> _w5500;
 };
 
