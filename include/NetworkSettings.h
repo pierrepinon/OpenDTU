@@ -6,6 +6,7 @@
 #include <TaskSchedulerDeclarations.h>
 #include <WiFi.h>
 #include <atomic>
+#include <mutex>
 #include <vector>
 
 enum class network_mode {
@@ -47,6 +48,7 @@ public:
     String getApName() const;
 
     IPAddress localIP() const;
+    String slaacIPv6() const;
     IPAddress subnetMask() const;
     IPAddress gatewayIP() const;
     IPAddress dnsIP(const uint8_t dns_no = 0) const;
@@ -68,6 +70,7 @@ private:
     void disableAdminMode();
     bool wifiConfigured() const;
     bool connectWithRoaming(const char* ssid, const char* password, bool useExistingConfig);
+    void setSlaacAddress(const String& address);
 
     static String buildHostname(const String& hostTemplate);
 
@@ -91,6 +94,8 @@ private:
     bool _ethConnected = false;
     std::vector<DtuNetworkEventCbList_t> _cbEventList;
     bool _lastMdnsEnabled = false;
+    mutable std::mutex _slaacMutex;
+    String _slaacAddress;
     std::unique_ptr<W5500> _w5500;
 };
 

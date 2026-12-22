@@ -41,6 +41,7 @@ void WebApiNetworkClass::onNetworkStatus(AsyncWebServerRequest* request)
     root["sta_rssi"] = WiFi.RSSI();
     root["network_hostname"] = NetworkSettings.getHostname();
     root["network_ip"] = NetworkSettings.localIP().toString();
+    root["network_ipv6"] = NetworkSettings.slaacIPv6();
     root["network_netmask"] = NetworkSettings.subnetMask().toString();
     root["network_gateway"] = NetworkSettings.gatewayIP().toString();
     root["network_dns1"] = NetworkSettings.dnsIP(0).toString();

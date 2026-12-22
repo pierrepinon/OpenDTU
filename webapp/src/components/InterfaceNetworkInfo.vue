@@ -16,6 +16,10 @@
                         <td>{{ networkStatus.network_ip }}</td>
                     </tr>
                     <tr>
+                        <th>{{ $t('interfacenetworkinfo.Ipv6Address') }}</th>
+                        <td>{{ networkStatus.network_ipv6 || '—' }}</td>
+                    </tr>
+                    <tr>
                         <th>{{ $t('interfacenetworkinfo.Netmask') }}</th>
                         <td>{{ networkStatus.network_netmask }}</td>
                     </tr>

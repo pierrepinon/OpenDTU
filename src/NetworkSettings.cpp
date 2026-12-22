@@ -105,6 +105,7 @@ void NetworkSettingsClass::NetworkEvent(const WiFiEvent_t event, WiFiEventInfo_t
     case ARDUINO_EVENT_WIFI_STA_DISCONNECTED:
         // Reason codes can be found here: https://github.com/espressif/esp-idf/blob/5454d37d496a8c58542eb450467471404c606501/components/esp_wifi/include/esp_wifi_types_generic.h#L79-L141
         ESP_LOGW(TAG, "WiFi disconnected: %" PRIu8 "", info.wifi_sta_disconnected.reason);
+        setSlaacAddress("");
         if (_networkMode == network_mode::WiFi) {
             // AP-only recovery must not restart a paused connection.
             if (_performConnection && wifiConfigured()) {
@@ -124,7 +125,12 @@ void NetworkSettingsClass::NetworkEvent(const WiFiEvent_t event, WiFiEventInfo_t
         break;
     case ARDUINO_EVENT_WIFI_STA_GOT_IP6: {
         const IPv6Address address(info.got_ip6.ip6_info.ip.addr);
-        ESP_LOGI(TAG, "WiFi got IPv6: %s", address.toString().c_str());
+        const String addressString = address.toString();
+        ESP_LOGI(TAG, "WiFi got IPv6: %s", addressString.c_str());
+        const auto addressType = esp_netif_ip6_get_addr_type(&info.got_ip6.ip6_info.ip);
+        if (addressType == ESP_IP6_ADDR_IS_GLOBAL || addressType == ESP_IP6_ADDR_IS_UNIQUE_LOCAL) {
+            setSlaacAddress(addressString);
+        }
         break;
     }
     default:
@@ -247,6 +253,7 @@ void NetworkSettingsClass::loop()
             // Do stuff when switching to Ethernet mode
             ESP_LOGI(TAG, "Switch to Ethernet mode");
             _networkMode = network_mode::Ethernet;
+            setSlaacAddress("");
             WiFi.mode(WIFI_MODE_NULL);
             setStaticIp();
             setHostname();
@@ -483,6 +490,18 @@ void NetworkSettingsClass::setStaticIp()
     }
 
     ESP_LOG_LEVEL_LOCAL((success ? ESP_LOG_INFO : ESP_LOG_ERROR), TAG, "Configure IP %s", success ? "done" : "failed");
+}
+
+String NetworkSettingsClass::slaacIPv6() const
+{
+    std::lock_guard<std::mutex> lock(_slaacMutex);
+    return _slaacAddress;
+}
+
+void NetworkSettingsClass::setSlaacAddress(const String& address)
+{
+    std::lock_guard<std::mutex> lock(_slaacMutex);
+    _slaacAddress = address;
 }
 
 IPAddress NetworkSettingsClass::localIP() const

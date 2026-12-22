@@ -11,6 +11,7 @@ export interface NetworkStatus {
     // InterfaceNetworkInfo
     network_hostname: string;
     network_ip: string;
+    network_ipv6: string;
     network_netmask: string;
     network_gateway: string;
     network_dns1: string;
